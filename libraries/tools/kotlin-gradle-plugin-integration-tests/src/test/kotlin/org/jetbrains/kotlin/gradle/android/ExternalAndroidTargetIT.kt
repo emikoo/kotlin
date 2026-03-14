@@ -219,6 +219,73 @@ class ExternalAndroidTargetIT : KGPBaseTest() {
     }
 
     @GradleAndroidTest
+    fun `test - explicit API - warning builds`(
+        gradleVersion: GradleVersion, androidVersion: String, jdkVersion: JdkVersions.ProvidedJdk,
+    ) {
+        project(
+            "ExternalAndroidTargetExplicitApiProject",
+            gradleVersion,
+            buildOptions = defaultBuildOptions
+                .copy(androidVersion = androidVersion)
+                .copy(compilerArgumentsLogLevel = "warning")
+                .copy(freeArgs = listOf(
+                    "-Pkotlin.build.internal.gradle.setup=false"
+                )),
+            buildJdk = jdkVersion.location,
+        ) {
+            buildGradleKts.modify {
+                it.replace(
+                    "kotlin {",
+                    """
+                    |kotlin {
+                    |       explicitApiWarning()
+                """.trimMargin()
+                )
+            }
+            build("assemble", forwardBuildOutput = true) {
+                assertOutputContains("Visibility must be specified in explicit API mode")
+                assertOutputContains("Return type must be specified in explicit API mode")
+                assertOutputContains("ExplicitApiCases.kt")
+                assertOutputContains("AndroidExplicitApiCases.kt")
+            }
+        }
+    }
+
+    @GradleAndroidTest
+    fun `test - explicit API - strict fails`(
+        gradleVersion: GradleVersion, androidVersion: String, jdkVersion: JdkVersions.ProvidedJdk,
+    ) {
+        project(
+            "ExternalAndroidTargetExplicitApiProject",
+            gradleVersion,
+            buildOptions = defaultBuildOptions
+                .copy(androidVersion = androidVersion)
+                .copy(compilerArgumentsLogLevel = "warning")
+                .copy(freeArgs = listOf(
+                    "-Pkotlin.build.internal.gradle.setup=false"
+                )),
+            buildJdk = jdkVersion.location,
+        ) {
+            buildGradleKts.modify {
+                it.replace(
+                    "kotlin {",
+                    """
+                    |kotlin {
+                    |       explicitApi()
+                """.trimMargin()
+                )
+            }
+            buildAndFail("assemble", forwardBuildOutput = true) {
+                assertTasksFailed(":compileAndroidMain")
+                assertOutputContains("Visibility must be specified in explicit API mode")
+                assertOutputContains("Return type must be specified in explicit API mode")
+                assertOutputContains("ExplicitApiCases.kt")
+                assertOutputContains("AndroidExplicitApiCases.kt")
+            }
+        }
+    }
+
+    @GradleAndroidTest
     @AndroidTestVersions(minVersion = TestVersions.AGP.AGP_811)
     fun `KT-81060_transform_metadata_dependencies_doesnt_fail_on_configuration_cache_deserialization`(
         gradleVersion: GradleVersion, androidVersion: String, jdkVersion: JdkVersions.ProvidedJdk,
